@@ -1,0 +1,76 @@
+name: Gerar APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Montar o projeto Android
+        run: |
+          mkdir -p build-app/app/src/main/assets build-app/app/src/main/java/com/surpresa
+          cp index.html build-app/app/src/main/assets/
+          cd build-app
+          cat > settings.gradle <<'FIM'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          FIM
+          cat > build.gradle <<'FIM'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          FIM
+          cat > app/build.gradle <<'FIM'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.surpresa'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.surpresa'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          FIM
+          cat > app/src/main/AndroidManifest.xml <<'FIM'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="Surpresa" android:theme="@android:style/Theme.Black.NoTitleBar">
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:screenOrientation="portrait">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          FIM
+          cat > app/src/main/java/com/surpresa/MainActivity.java <<'FIM'
+          package com.surpresa;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          public class MainActivity extends Activity {
+              @Override protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  WebView w = new WebView(this);
+                  w.getSettings().setJavaScriptEnabled(true);
+                  w.loadUrl("file:///android_asset/index.html");
+                  setContentView(w);
+              }
+          }
+          FIM
+      - run: gradle -p build-app assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: surpresa-apk
+          path: build-app/app/build/outputs/apk/debug/app-debug.apk

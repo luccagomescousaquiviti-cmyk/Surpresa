@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Surpresa</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#07071a;overflow:hidden;font-family:sans-serif;color:#fff}
+canvas{position:fixed;inset:0;touch-action:none}
+#bar{position:fixed;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 6px}
+button{border:0;border-radius:12px;background:#24244acc;color:#fff;font-size:15px;padding:12px}
+#tip{position:fixed;top:40%;width:100%;text-align:center;font-size:22px;pointer-events:none;padding:0 20px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="tip">✨ Passe o dedo na tela ✨</div>
+<div id="bar"><button id="n">Espelhos: 8</button><button id="s">🔊 Som</button><button id="u">↶ Desfazer</button><button id="p">▶ Mágica</button><button id="l">Limpar</button></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),$=i=>document.getElementById(i);
+let strokes=[],active=new Map(),sides=8,sound=true,ac,lastNote=0,playing=0,hue=0;
+function size(){c.width=innerWidth;c.height=innerHeight;redraw()}
+function seg(s,i){const a=s.pts[i-1]||s.pts[i],b=s.pts[i],cx=c.width/2,cy=c.height/2;
+ x.strokeStyle=x.shadowColor=`hsl(${b[2]},100%,65%)`;x.lineWidth=3;x.lineCap='round';x.shadowBlur=10;
+ for(let k=0;k<s.sides;k++)for(const m of[1,-1]){x.save();x.translate(cx,cy);x.rotate(k*2*Math.PI/s.sides);x.scale(1,m);
+  x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0]+.1,b[1]);x.stroke();x.restore()}}
+function redraw(){x.clearRect(0,0,c.width,c.height);strokes.forEach(s=>s.pts.forEach((_,i)=>seg(s,i)))}
+function note(d){const now=performance.now();if(!sound||now-lastNote<110)return;lastNote=now;
+ ac=ac||new AudioContext();ac.resume();
+ const scale=[262,294,330,392,440,523,587,659,784,880],o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+ o.frequency.value=scale[Math.min(9,d/Math.hypot(c.width,c.height)*2*10|0)];
+ g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.6);o.connect(g).connect(ac.destination);o.start();o.stop(t+.6)}
+function add(s,e){const px=e.clientX-c.width/2,py=e.clientY-c.height/2;hue=(hue+3)%360;s.pts.push([px,py,hue]);seg(s,s.pts.length-1);note(Math.hypot(px,py))}
+function stop(){if(playing){cancelAnimationFrame(playing);playing=0;redraw()}}
+c.onpointerdown=e=>{stop();$('tip').style.display='none';const s={sides,pts:[]};strokes.push(s);active.set(e.pointerId,s);add(s,e)};
+c.onpointermove=e=>{const s=active.get(e.pointerId);if(s)add(s,e)};
+c.onpointerup=c.onpointercancel=e=>active.delete(e.pointerId);
+$('n').onclick=()=>{const o=[4,6,8,12,16];sides=o[(o.indexOf(sides)+1)%o.length];$('n').textContent='Espelhos: '+sides};
+$('s').onclick=()=>{sound=!sound;$('s').textContent=sound?'🔊 Som':'🔇 Mudo'};
+$('u').onclick=()=>{stop();strokes.pop();redraw()};
+$('l').onclick=()=>{stop();strokes=[];redraw();$('tip').style.display=''};
+$('p').onclick=()=>{stop();if(!strokes.length)return;x.clearRect(0,0,c.width,c.height);let i=0,j=0;
+ (function f(){for(let n=0;n<2&&i<strokes.length;n++){const s=strokes[i],q=s.pts[j];seg(s,j);note(Math.hypot(q[0],q[1]));if(++j>=s.pts.length){i++;j=0}}
+  playing=i<strokes.length?requestAnimationFrame(f):0})()};
+onresize=size;size();
+</script></body></html>
